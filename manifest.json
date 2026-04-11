@@ -4,8 +4,8 @@
   "description": "月の遊び代を管理するアプリ",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#7c3aed",
+  "background_color": "#fdf5f7",
+  "theme_color": "#e8789a",
   "orientation": "portrait",
   "icons": [
     {
