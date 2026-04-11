@@ -10,6 +10,8 @@
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
     import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
       from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+    import { getFirestore, doc, getDoc, setDoc, enableIndexedDbPersistence }
+      from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
     const firebaseConfig = {
       apiKey: "AIzaSyADydfhaPwCNBd_CO2c5qQM0ONmr-FTEZQ",
@@ -24,12 +26,20 @@
     const app      = initializeApp(firebaseConfig);
     const auth     = getAuth(app);
     const provider = new GoogleAuthProvider();
+    const db       = getFirestore(app);
+
+    // オフラインキャッシュを有効化
+    enableIndexedDbPersistence(db).catch(() => {});
 
     // グローバルに公開
     window._auth     = auth;
     window._provider = provider;
-    window._signInWithPopup   = signInWithPopup;
-    window._signOut           = signOut;
+    window._db       = db;
+    window._doc      = doc;
+    window._getDoc   = getDoc;
+    window._setDoc   = setDoc;
+    window._signInWithPopup    = signInWithPopup;
+    window._signOut            = signOut;
     window._onAuthStateChanged = onAuthStateChanged;
   </script>
 
@@ -734,16 +744,35 @@ const COLORS = ['#e8789a','#c45c7c','#a78bca','#7ab8d4','#6dbfa0',
 let S = { budget: 30000, expenses: [], categories: [...DEF_CATS] };
 let currentUser = null;
 
-function storageKey() {
-  return currentUser ? `pb2_${currentUser.uid}` : 'pb2_guest';
+function userDocRef() {
+  return window._doc(window._db, 'users', currentUser.uid, 'data', 'state');
 }
-function save() { localStorage.setItem(storageKey(), JSON.stringify(S)); }
-function load() {
+
+async function save() {
+  // Firestore に保存
   try {
-    S = { budget: 30000, expenses: [], categories: [...DEF_CATS] };
-    const d = localStorage.getItem(storageKey());
-    if (d) S = { ...S, ...JSON.parse(d) };
-  } catch(e) {}
+    await window._setDoc(userDocRef(), S);
+  } catch(e) {
+    console.warn('Firestore save failed, falling back to localStorage', e);
+    localStorage.setItem('pb2_' + currentUser.uid, JSON.stringify(S));
+  }
+}
+
+async function load() {
+  S = { budget: 30000, expenses: [], categories: [...DEF_CATS] };
+  try {
+    const snap = await window._getDoc(userDocRef());
+    if (snap.exists()) {
+      S = { ...S, ...snap.data() };
+    }
+  } catch(e) {
+    // オフライン時はlocalStorageにフォールバック
+    console.warn('Firestore load failed, falling back to localStorage', e);
+    try {
+      const d = localStorage.getItem('pb2_' + currentUser.uid);
+      if (d) S = { ...S, ...JSON.parse(d) };
+    } catch(e2) {}
+  }
 }
 
 /* ==================================================
@@ -904,7 +933,7 @@ function renderAdd() {
 
 function pickAddCat(id) { addCatId = id; renderAdd(); }
 
-function submitExpense() {
+async function submitExpense() {
   const amt = parseFloat(document.getElementById('add-amount').value);
   if (!amt || amt <= 0) { alert('金額を入力してください'); return; }
   if (!addCatId) { alert('カテゴリを選択してください'); return; }
@@ -918,7 +947,7 @@ function submitExpense() {
     note: document.getElementById('add-note').value.trim(),
     isFromReceipt: false,
   });
-  save();
+  await save();
 
   // リセット
   document.getElementById('add-amount').value = '';
@@ -1029,7 +1058,7 @@ function pickAmount(a, el) {
   document.getElementById('receipt-amt-disp').textContent = fmt(a);
 }
 
-function saveReceiptExpense() {
+async function saveReceiptExpense() {
   if (!rcAmount)  { alert('金額を選択してください'); return; }
   if (!rcCatId)   { alert('カテゴリを選択してください'); return; }
 
@@ -1041,7 +1070,7 @@ function saveReceiptExpense() {
     note: document.getElementById('receipt-note').value.trim(),
     isFromReceipt: true,
   });
-  save();
+  await save();
 
   // リセット
   rcAmount = null;
@@ -1070,18 +1099,18 @@ function renderSettings() {
     </div>`).join('');
 }
 
-function saveBudget() {
+async function saveBudget() {
   const v = parseFloat(document.getElementById('s-budget').value);
   if (!v || v <= 0) { alert('正しい金額を入力してください'); return; }
-  S.budget = v; save(); renderSettings();
+  S.budget = v; await await save(); renderSettings();
   toast('💾 予算を保存しました！');
 }
 
-function delCat(id) {
+async function delCat(id) {
   if (S.categories.length <= 1) { alert('カテゴリは最低1つ必要です'); return; }
   if (!confirm('このカテゴリを削除しますか？')) return;
   S.categories = S.categories.filter(c => c.id !== id);
-  save(); renderSettings();
+  await await save(); renderSettings();
 }
 
 /* ==================================================
@@ -1115,11 +1144,11 @@ function pickColor(c, el) {
   el.classList.add('sel');
 }
 
-function saveNewCat() {
+async function saveNewCat() {
   const name = document.getElementById('new-cat-name').value.trim();
   if (!name) { alert('カテゴリ名を入力してください'); return; }
   S.categories.push({ id:'c_'+Date.now(), name, icon:newIcon, color:newColor });
-  save(); closeModal(); renderSettings();
+  await await save(); closeModal(); renderSettings();
   toast('✅ カテゴリを追加しました！');
 }
 
@@ -1165,7 +1194,7 @@ function renderEditCatGrid() {
 
 function pickEditCat(id) { editCatId = id; renderEditCatGrid(); }
 
-function saveEditExpense() {
+async function saveEditExpense() {
   const amt = parseFloat(document.getElementById('edit-amount').value);
   if (!amt || amt <= 0) { alert('金額を入力してください'); return; }
   if (!editCatId) { alert('カテゴリを選択してください'); return; }
@@ -1182,7 +1211,7 @@ function saveEditExpense() {
     date: dateVal ? new Date(dateVal).toISOString() : S.expenses[idx].date,
   };
 
-  save();
+  await save();
   closeEditModal();
   renderHome();
   toast('✏️ 更新しました！');
@@ -1196,10 +1225,10 @@ function closeEditModal() {
 /* ==================================================
    支出削除
 ================================================== */
-function delExpense(id) {
+async function delExpense(id) {
   if (!confirm('この支出を削除しますか？')) return;
   S.expenses = S.expenses.filter(e => e.id !== id);
-  save(); renderHome();
+  await await save(); renderHome();
 }
 
 /* ==================================================
@@ -1247,12 +1276,15 @@ function initAuth() {
     setTimeout(initAuth, 100);
     return;
   }
-  window._onAuthStateChanged(window._auth, user => {
+  window._onAuthStateChanged(window._auth, async user => {
     if (user) {
       // ログイン済み
       currentUser = user;
       document.getElementById('login-screen').classList.remove('show');
-      load();
+      // ローディング表示
+      document.getElementById('home-list').innerHTML =
+        `<div class="empty-state"><div class="spinner" style="margin:0 auto"></div></div>`;
+      await load();
       renderNavUser(user);
       renderHome();
     } else {
