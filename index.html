@@ -5,6 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>遊び代管理</title>
 
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+      from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyADydfhaPwCNBd_CO2c5qQM0ONmr-FTEZQ",
+      authDomain: "kakeibo-21cf0.firebaseapp.com",
+      projectId: "kakeibo-21cf0",
+      storageBucket: "kakeibo-21cf0.firebasestorage.app",
+      messagingSenderId: "558811122568",
+      appId: "1:558811122568:web:4e08fca088a1eb9579483d",
+      measurementId: "G-P1PX4Z9T3H"
+    };
+
+    const app      = initializeApp(firebaseConfig);
+    const auth     = getAuth(app);
+    const provider = new GoogleAuthProvider();
+
+    // グローバルに公開
+    window._auth     = auth;
+    window._provider = provider;
+    window._signInWithPopup   = signInWithPopup;
+    window._signOut           = signOut;
+    window._onAuthStateChanged = onAuthStateChanged;
+  </script>
+
   <!-- PWA設定 -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#7c3aed">
@@ -355,6 +383,58 @@
     .color-opt.sel { border-color: #111; transform: scale(1.1); }
 
     /* =====================================================
+       ログイン画面
+    ===================================================== */
+    #login-screen {
+      display: none;
+      position: fixed; inset: 0;
+      background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+      z-index: 1000;
+      align-items: center; justify-content: center;
+      flex-direction: column;
+      padding: 40px 32px;
+    }
+    #login-screen.show { display: flex; }
+    .login-logo { font-size: 64px; margin-bottom: 16px; }
+    .login-title { font-size: 28px; font-weight: 900; color: white; margin-bottom: 8px; letter-spacing: -1px; }
+    .login-sub   { font-size: 15px; color: rgba(255,255,255,.75); margin-bottom: 48px; text-align: center; }
+    .google-btn {
+      display: flex; align-items: center; gap: 12px;
+      background: white; color: #374151;
+      border: none; border-radius: 16px;
+      padding: 16px 28px; font-size: 16px; font-weight: 700;
+      cursor: pointer; width: 100%; justify-content: center;
+      box-shadow: 0 4px 24px rgba(0,0,0,.2);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .google-btn:active { transform: scale(.97); box-shadow: 0 2px 12px rgba(0,0,0,.2); }
+    .google-icon { width: 24px; height: 24px; }
+    .login-note { font-size: 12px; color: rgba(255,255,255,.5); margin-top: 20px; text-align: center; }
+
+    /* ナビバーのユーザーアバター */
+    .nav-user {
+      position: absolute; right: 16px; top: 50%;
+      transform: translateY(-50%) translateY(calc(var(--safe-t) / 2));
+      display: flex; align-items: center; gap: 8px;
+    }
+    .user-avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      object-fit: cover; border: 2px solid var(--primary-light);
+    }
+    .user-avatar-ph {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: var(--primary-light); color: var(--primary);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 800;
+    }
+    .logout-btn {
+      background: none; border: none; color: var(--text2);
+      font-size: 12px; cursor: pointer; padding: 4px 8px;
+      border-radius: 8px; font-weight: 600;
+    }
+    .logout-btn:active { background: var(--bg); }
+
+    /* =====================================================
        トースト
     ===================================================== */
     .toast {
@@ -375,6 +455,23 @@
 </head>
 <body>
 
+<!-- ログイン画面 -->
+<div id="login-screen">
+  <div class="login-logo">🎮</div>
+  <div class="login-title">遊び代管理</div>
+  <div class="login-sub">Googleアカウントでログインして<br>支出を記録しましょう</div>
+  <button class="google-btn" onclick="loginWithGoogle()">
+    <svg class="google-icon" viewBox="0 0 24 24">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+    </svg>
+    Googleでログイン
+  </button>
+  <div class="login-note">ログイン情報はGoogleによって安全に管理されます</div>
+</div>
+
 <!-- トースト -->
 <div class="toast" id="toast"></div>
 
@@ -385,7 +482,10 @@
      ホームタブ
 ==================================================== -->
 <div class="tab-content active" id="tab-home">
-  <div class="nav-bar"><h1>🎮 遊び代管理</h1></div>
+  <div class="nav-bar" style="position:relative">
+    <h1>🎮 遊び代管理</h1>
+    <div class="nav-user" id="nav-user"></div>
+  </div>
   <div class="content">
     <div id="home-budget"  class="card budget-card"></div>
     <div id="home-cats"   class="card" style="display:none"></div>
@@ -624,11 +724,16 @@ const COLORS = ['#FF6B6B','#FF9F43','#FECA57','#96CEB4','#4ECDC4',
    状態管理
 ================================================== */
 let S = { budget: 30000, expenses: [], categories: [...DEF_CATS] };
+let currentUser = null;
 
-function save() { localStorage.setItem('pb2', JSON.stringify(S)); }
+function storageKey() {
+  return currentUser ? `pb2_${currentUser.uid}` : 'pb2_guest';
+}
+function save() { localStorage.setItem(storageKey(), JSON.stringify(S)); }
 function load() {
   try {
-    const d = localStorage.getItem('pb2');
+    S = { budget: 30000, expenses: [], categories: [...DEF_CATS] };
+    const d = localStorage.getItem(storageKey());
     if (d) S = { ...S, ...JSON.parse(d) };
   } catch(e) {}
 }
@@ -1100,10 +1205,57 @@ function toast(msg) {
 }
 
 /* ==================================================
-   初期化 & Service Worker登録
+   Firebase Auth & 初期化
 ================================================== */
-load();
-renderHome();
+function loginWithGoogle() {
+  window._signInWithPopup(window._auth, window._provider).catch(err => {
+    alert('ログインに失敗しました: ' + err.message);
+  });
+}
+
+function logout() {
+  if (!confirm('ログアウトしますか？')) return;
+  window._signOut(window._auth);
+}
+
+function renderNavUser(user) {
+  const el = document.getElementById('nav-user');
+  if (!el) return;
+  if (user.photoURL) {
+    el.innerHTML = `
+      <img class="user-avatar" src="${user.photoURL}" alt="${user.displayName}">
+      <button class="logout-btn" onclick="logout()">ログアウト</button>`;
+  } else {
+    const initial = (user.displayName || user.email || '?')[0].toUpperCase();
+    el.innerHTML = `
+      <div class="user-avatar-ph">${initial}</div>
+      <button class="logout-btn" onclick="logout()">ログアウト</button>`;
+  }
+}
+
+// Firebase SDK 読み込み後に Auth 監視を開始
+function initAuth() {
+  if (!window._onAuthStateChanged) {
+    setTimeout(initAuth, 100);
+    return;
+  }
+  window._onAuthStateChanged(window._auth, user => {
+    if (user) {
+      // ログイン済み
+      currentUser = user;
+      document.getElementById('login-screen').classList.remove('show');
+      load();
+      renderNavUser(user);
+      renderHome();
+    } else {
+      // 未ログイン
+      currentUser = null;
+      document.getElementById('login-screen').classList.add('show');
+    }
+  });
+}
+
+initAuth();
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
