@@ -237,6 +237,14 @@
       border-radius: 16px; font-size: 17px; font-weight: 800;
       cursor: pointer; transition: all .15s;
     }
+    .cancel-btn {
+      width: 100%; padding: 15px;
+      background: #e5e7eb; color: #374151;
+      border: none;
+      border-radius: 16px; font-size: 17px; font-weight: 800;
+      cursor: pointer; transition: all .15s;
+    }
+    .cancel-btn:active { background: #d1d5db; }
 
     /* =====================================================
        レシートスキャナー
@@ -314,8 +322,18 @@
     .modal-sheet {
       background: white;
       border-radius: 24px 24px 0 0;
-      padding: 16px 20px calc(20px + var(--safe-b));
+      padding: 16px 20px 0;
       width: 100%; max-height: 90dvh; overflow-y: auto;
+      display: flex; flex-direction: column;
+    }
+    .modal-sheet-body {
+      flex: 1; overflow-y: auto;
+    }
+    .modal-sheet-footer {
+      padding: 12px 0 calc(20px + var(--safe-b));
+      background: white;
+      position: sticky; bottom: 0;
+      display: flex; flex-direction: column; gap: 10px;
     }
     .modal-handle { width: 36px; height: 4px; background: #e5e7eb; border-radius: 2px; margin: 0 auto 20px; }
     .modal-title  { font-size: 20px; font-weight: 800; margin-bottom: 20px; }
@@ -524,19 +542,23 @@
   <div class="modal-sheet" onclick="event.stopPropagation()">
     <div class="modal-handle"></div>
     <div class="modal-title">カテゴリを追加</div>
-    <div class="form-sec">
-      <label class="form-lbl">カテゴリ名</label>
-      <input class="txt-input" type="text" id="new-cat-name" placeholder="例: コンビニ、スポーツ">
+    <div class="modal-sheet-body">
+      <div class="form-sec">
+        <label class="form-lbl">カテゴリ名</label>
+        <input class="txt-input" type="text" id="new-cat-name" placeholder="例: コンビニ、スポーツ">
+      </div>
+      <div class="form-sec">
+        <label class="form-lbl">アイコン</label>
+        <div class="icon-grid" id="icon-grid"></div>
+      </div>
+      <div class="form-sec">
+        <label class="form-lbl">カラー</label>
+        <div class="color-grid" id="color-grid"></div>
+      </div>
     </div>
-    <div class="form-sec">
-      <label class="form-lbl">アイコン</label>
-      <div class="icon-grid" id="icon-grid"></div>
+    <div class="modal-sheet-footer">
+      <button class="primary-btn" onclick="saveNewCat()">追加する</button>
     </div>
-    <div class="form-sec">
-      <label class="form-lbl">カラー</label>
-      <div class="color-grid" id="color-grid"></div>
-    </div>
-    <button class="primary-btn" onclick="saveNewCat()">追加する</button>
   </div>
 </div>
 
@@ -547,27 +569,31 @@
   <div class="modal-sheet" onclick="event.stopPropagation()">
     <div class="modal-handle"></div>
     <div class="modal-title">✏️ 支出を編集</div>
-    <div class="form-sec">
-      <label class="form-lbl">金額</label>
-      <div class="amt-row">
-        <span class="yen">¥</span>
-        <input class="amt-input" type="number" id="edit-amount" inputmode="numeric" min="0">
+    <div class="modal-sheet-body">
+      <div class="form-sec">
+        <label class="form-lbl">金額</label>
+        <div class="amt-row">
+          <span class="yen">¥</span>
+          <input class="amt-input" type="number" id="edit-amount" inputmode="numeric" min="0">
+        </div>
+      </div>
+      <div class="form-sec">
+        <label class="form-lbl">カテゴリ</label>
+        <div class="cat-grid" id="edit-cat-grid"></div>
+      </div>
+      <div class="form-sec">
+        <label class="form-lbl">メモ（任意）</label>
+        <input class="txt-input" type="text" id="edit-note" placeholder="例: ランチ、映画チケット">
+      </div>
+      <div class="form-sec">
+        <label class="form-lbl">日時</label>
+        <input class="txt-input" type="datetime-local" id="edit-date">
       </div>
     </div>
-    <div class="form-sec">
-      <label class="form-lbl">カテゴリ</label>
-      <div class="cat-grid" id="edit-cat-grid"></div>
+    <div class="modal-sheet-footer">
+      <button class="primary-btn" onclick="saveEditExpense()">💾 変更を保存する</button>
+      <button class="cancel-btn" onclick="closeEditModal()">キャンセル</button>
     </div>
-    <div class="form-sec">
-      <label class="form-lbl">メモ（任意）</label>
-      <input class="txt-input" type="text" id="edit-note" placeholder="例: ランチ、映画チケット">
-    </div>
-    <div class="form-sec">
-      <label class="form-lbl">日時</label>
-      <input class="txt-input" type="datetime-local" id="edit-date">
-    </div>
-    <button class="primary-btn" onclick="saveEditExpense()" style="margin-bottom:10px">💾 変更を保存する</button>
-    <button class="outline-btn" onclick="closeEditModal()">キャンセル</button>
   </div>
 </div>
 
